@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Driver Performance Analysis</title>
+<link rel="stylesheet" href="style.css"><script src="/plotly.js"></script>
+</head>
+<body data-theme="dark">
+<header class="mast">
+ <div class="brand"><span class="brand-mark">D<span>∕</span>P</span><div><strong>Driver Performance</strong><small>Telemetry analysis</small></div></div>
+ <div class="event" id="event">Loading reference…</div>
+ <div class="mast-actions"><button id="theme" title="Toggle light or dark mode">☀ Light</button><button id="source" class="primary">Select laps <span>↗</span></button></div>
+</header>
+<div class="shell">
+ <nav class="rail" aria-label="Workspaces">
+  <button data-page="lap" class="active"><span>≋</span>Lap viewer</button>
+  <button data-page="loss"><span>◷</span>Time loss</button>
+  <button data-page="line"><span>⌖</span>Driver line</button>
+  <button data-page="metrics"><span>▥</span>Metrics</button>
+  <button data-page="custom"><span>▦</span>Custom</button>
+ </nav>
+ <main>
+  <div class="comparison">
+   <div class="lap a"><i></i><div><small>Reference A</small><strong id="labelA">—</strong></div><b id="timeA">—</b></div>
+   <div class="lap b"><i></i><div><small>Comparison B</small><strong id="labelB">—</strong></div><b id="timeB">—</b></div>
+   <div class="delta"><small>Lap delta · B − A</small><b id="lapDelta">—</b></div>
+   <div class="source-label"><span class="dot"></span> Historical · OpenF1</div>
+  </div>
+  <div class="toolbar">
+   <div class="group"><button id="play" title="Play distance cursor">▶</button><button id="back" title="Cursor back">−</button><button id="forward" title="Cursor forward">+</button></div>
+   <input type="range" id="cursor" min="0" max="100" step=".1" value="0" aria-label="Distance cursor">
+   <output id="position">0 m</output>
+   <span class="separator"></span>
+   <label class="compact">Region <input id="lo" type="number" min="0" max="99" value="0" step=".1" aria-label="Region start"> – <input id="hi" type="number" min="1" max="100" value="100" step=".1" aria-label="Region end"> %</label>
+   <button id="resetView" title="Reset lap region">Reset</button>
+   <div class="spacer"></div>
+   <div class="group" id="mode"><button data-mode="A">A</button><button data-mode="B">B</button><button data-mode="dual" class="selected">Dual</button></div>
+   <button id="markers">Markers</button><button id="export">CSV</button>
+  </div>
+  <section class="workspace-head"><div><h1 id="pageTitle">Lap viewer</h1><p id="pageDesc">Linked telemetry channels along the reference lap distance.</p></div><div class="workspace-actions"><button id="restore">Reset layout</button><button id="save">Save layout</button><button id="load">Import</button><input type="file" id="importFile" accept=".json" hidden><button id="add" class="primary">+ Add plot</button></div></section>
+  <div id="status" role="status"></div>
+  <div id="grid"></div>
+  <footer>Estimated distance alignment · Local delta and position are approximate. Sector timing is reported separately.</footer>
+ </main>
+</div>
+<dialog id="sourceDialog">
+ <div class="dialog-head"><h2>Lap selection</h2><button data-close>×</button></div>
+ <div class="dialog-body">
+  <div class="source-options"><button id="reference">Load Silverstone reference</button><button id="refresh">Refresh OpenF1</button></div>
+  <div class="fields"><label>Season<input type="number" id="year" value="2024" min="2023"></label><label>Session type<select id="sessionType"><option>Qualifying</option><option>Race</option><option>Sprint</option><option>Sprint Qualifying</option><option>Sprint Shootout</option><option>Practice 1</option><option>Practice 2</option><option>Practice 3</option></select></label><button id="findSessions">Find sessions</button></div>
+  <label>Event<select id="session"><option value="">Select a session</option></select></label>
+  <div class="fields two"><div><h3>Reference A</h3><label>Driver<select id="driverA"></select></label><label>Timed lap<select id="lapA"></select></label></div><div><h3>Comparison B</h3><label>Driver<select id="driverB"></select></label><label>Timed lap<select id="lapB"></select></label></div></div>
+  <p class="muted">Completed historical sessions only. Timed laps are screened for complete sector timing; track limits and flags are not independently verified.</p>
+  <div id="sourceStatus" role="status"></div><button class="primary" id="compare">Load comparison</button>
+ </div>
+</dialog>
+<dialog id="plotDialog"><div class="dialog-head"><h2 id="plotTitle">Add plot</h2><button data-close>×</button></div><div class="dialog-body">
+ <label>Plot type<select id="plotType"><option value="line">Telemetry line</option><option value="scatter">XY scatter</option><option value="hist">Histogram</option><option value="delta">Cumulative delta</option><option value="loss">Time-loss bars</option><option value="track">Track overlay</option><option value="speedmap">Speed gradient map</option><option value="deltamap">Time-delta gradient map</option><option value="sector">Sector timing table</option><option value="metrics">Performance metrics table</option></select></label>
+ <label id="channelField">Channel<select id="channel"></select></label><label id="xField">X channel<select id="xchannel"></select></label>
+ <label>Driver display<select id="scope"><option value="global">Follow toolbar (A / B / Dual)</option><option value="A">Reference A only</option><option value="B">Comparison B only</option></select></label><div class="fields two"><label>Width<select id="width"><option value="12">12/12 width · Full</option><option value="11">11/12 width</option><option value="10">10/12 width</option><option value="9">9/12 width</option><option value="8">8/12 width</option><option value="7">7/12 width</option><option value="6">6/12 width · Half</option><option value="5">5/12 width</option><option value="4">4/12 width</option><option value="3">3/12 width</option></select></label><label>Height [px]<input type="number" id="height" value="270" min="180" max="800" step="30"></label></div>
+ <button id="applyPlot" class="primary">Apply plot</button>
+</div></dialog>
+<dialog id="markerDialog"><div class="dialog-head"><h2>Circuit markers</h2><button data-close>×</button></div><div class="dialog-body">
+ <label><input type="checkbox" id="sectors" checked> Show estimated reference sector boundaries</label>
+ <p class="muted">Add your own corner or reference points at the cursor position. These are manual annotations, not verified circuit timing positions.</p>
+ <div class="fields"><label>Label<input id="markerName" placeholder="T1"></label><label>Distance [%]<input id="markerPos" type="number" min="0" max="100" step=".1"></label><button id="addMarker">Add</button></div>
+ <div id="markerList"></div>
+</div></dialog>
+<script src="app.js"></script>
+</body></html>
